@@ -60,7 +60,10 @@ thead .name{background:var(--glaze);font-weight:500}
 .batch div{position:sticky;left:0;width:max-content;max-width:min(100%,calc(100vw - 34px));padding:10px 12px;display:flex;flex-wrap:wrap;gap:2px 22px}
 .batch b{font-weight:700}
 td .row{flex-wrap:nowrap;gap:6px}td button{min-height:48px;padding:0 9px;font-size:17px}
-.sum.three{grid-template-columns:repeat(3,minmax(0,1fr))}.cap{display:block;font-size:19px;font-weight:600;color:var(--vanilla);margin-bottom:4px}.three small{color:var(--vanilla)}.three .err{color:#ffb3c4}.three b{color:#fff;font-size:clamp(30px,3.2vw,40px);font-weight:600;line-height:1.3;overflow-wrap:anywhere}.three input{font-size:24px;font-weight:600}.three input::placeholder{font-size:19px;font-weight:400}
+.sum.three{grid-template-columns:repeat(3,minmax(0,1fr))}.cap{display:block;font-size:19px;font-weight:600;color:var(--vanilla);margin-bottom:4px}.three small{color:var(--vanilla)}.three .err{color:#ffb3c4}.three b{color:#fff;font-size:clamp(30px,3.2vw,40px);font-weight:600;line-height:1.3;overflow-wrap:anywhere}#pay{background:none;border-radius:0;padding:0;margin-top:10px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}#pay>*{margin:0}
+#pays-box{grid-column:1/-1}#pays-box:has(ul:empty){display:none}#pays{list-style:none;margin:8px 0 0;padding:0}#pays li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--cream)}
+#pays strong{font-size:22px;font-weight:600}#pays small{margin:0}
+.three input{font-size:24px;font-weight:600}.three input::placeholder{font-size:19px;font-weight:400}
 tfoot td{background:var(--glaze)!important;color:var(--vanilla);font-weight:600;border-color:var(--compote);border-bottom:0}
 .layer b,.plate b{white-space:nowrap;flex:none}
 .name small{font-size:15px;font-weight:500;margin-top:2px;hyphens:none;white-space:nowrap}
@@ -135,8 +138,10 @@ details .scroll{margin:8px 0 10px}
 <dl class="sum" id="cab-sum"></dl>
 <div class="sum three" id="cab-grand">
   <div><span class="cap">Общая сумма всех товаров</span><b id="g-total">$0</b></div>
-  <div><label class="cap" for="muz">Музаффар</label><div class="usd"><input id="muz" inputmode="decimal" autocomplete="off" placeholder="Впишите сумму" aria-describedby="e-muz" disabled></div><small class="err" id="e-muz"></small></div>
+  <div><span class="cap">Музаффар, все суммы</span><b id="g-muz">$0</b>
+    <form id="pay" novalidate><label class="cap" for="muz">Добавить сумму</label><div class="usd"><input id="muz" inputmode="decimal" autocomplete="off" aria-describedby="e-muz"></div><small class="err" id="e-muz"></small><button id="pay-add" disabled>Добавить</button></form></div>
   <div><span class="cap">Акмаль</span><b id="g-akm">$0</b><small id="g-how"></small></div>
+  <div id="pays-box"><span class="cap">Суммы Музаффара</span><ul id="pays"></ul></div>
 </div>
 </section>
 <section class="band">
@@ -169,16 +174,22 @@ function calc(x){
   return{per,cost,sale,profit:sale-cost,gain:cents(sale)-cents(cost)};
 }
 // Общая сумма: всё вложенное (себестоимость × штуки) плюс весь доход 40% (доход × штуки) по всем товарам,
-// без учёта поиска, даты и партии. Акмаль = общая сумма минус сумма Музаффара, она одна на все товары.
-// Пока общей суммы Музаффара нет, берём то, что раньше было вписано у отдельных товаров.
-let muz;
-const muzNow=()=>muz===undefined?items.reduce((n,x)=>n+(x.muz??0),0):muz??0;
+// без учёта поиска, даты и партии. Акмаль = общая сумма минус все суммы Музаффара.
+// Старые данные: muz это одна сумма, а до неё суммы стояли у отдельных товаров.
+let muz,pays=[];
+const oldMuz=()=>muz===undefined?items.reduce((n,x)=>n+(x.muz??0),0):muz??0;
+// Все суммы Музаффара. Та, что была вписана до появления списка, идёт первой строкой с id 'old'.
+const allPays=()=>[...(oldMuz()?[{id:'old',sum:oldMuz(),created:0}]:[]),...[...pays].sort((a,b)=>a.created-b.created)];
+const muzNow=()=>cents(allPays().reduce((n,x)=>n+x.sum,0));
+const cleanPay=o=>{const x={id:String(o?.id),sum:+o?.sum,created:+o?.created||0,...(WHO.includes(o?.by)?{by:o.by}:{})};return x.sum>0&&isFinite(x.sum)?x:null};
 function grand(){
   const t=sums(items),g={qty:t.qty,log:t.log,cost:cents(t.spent),gain:cents(t.profit)};
   g.muz=muzNow();g.total=g.cost+g.gain;g.akm=g.total-g.muz;return g;
 }
+const WHO=['Акмаль','Музаффар'];
 let items=[],edit=null,ready=false,store=null,undone=null,timer;
 
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const values=()=>Object.fromEntries(F.map(i=>[i,$(i).value]));
 const parsed=()=>({name:$('name').value.trim(),date:$('date').value,qty:num($('qty').value),price:num($('price').value),logistics:num($('logistics').value)});
 function live(){
@@ -235,8 +246,10 @@ function showAkm(total,m){$('g-akm').textContent=usd(total-m);$('g-how').textCon
 function drawGrand(){
   const g=grand();
   $('o-total').textContent=usd(g.total);
-  const f=$('muz');f.disabled=!muzReady;
-  if(document.activeElement!==f){f.value=g.muz||muz===0?String(cents(g.muz)).replace('.',','):'';clearErr('muz')}
+  $('pay-add').disabled=!muzReady;$('g-muz').textContent=usd(g.muz);
+  $('pays').innerHTML=allPays().map(x=>{
+    const d=new Date(x.created),when=x.created?d.toLocaleDateString('ru-RU'):'вписано раньше';
+    return `<li><span><strong>${usd(x.sum)}</strong><small>${esc(when)}${x.by?', '+esc(x.by):''}</small></span><button type="button" data-pay="${esc(x.id)}" aria-label="Удалить сумму ${usd(x.sum)}"${muzReady?'':' disabled'}>Удалить</button></li>`}).join('');
   $('g-total').textContent=usd(g.total);showAkm(g.total,g.muz);
 }
 // Перерисовка не сбивает прокрутку таблиц вбок.
@@ -288,16 +301,18 @@ function local(text){
   try{read();disk.setItem(KEY+'-test','1');disk.removeItem(KEY+'-test')}
   catch{note('Браузер не даёт сохранять данные. Считать можно, но список не запомнится.');open(false);return}
   store={async put(x){read();write([...items.filter(i=>i.id!==x.id),x])},async del(id){read();write(items.filter(i=>i.id!==id))}};
-  const readMuz=()=>{const t=disk.getItem(KEY+'-muz');muz=t===null?undefined:JSON.parse(t)};
+  const readMuz=()=>{pays=JSON.parse(disk.getItem(KEY+'-pays')||'[]').map(cleanPay).filter(Boolean);const t=disk.getItem(KEY+'-muz');muz=t===null?undefined:JSON.parse(t)};
   try{readMuz()}catch{}
   store.putMuz=async v=>{disk.setItem(KEY+'-muz',JSON.stringify(v));muz=v;draw()};
+  const writePays=l=>{disk.setItem(KEY+'-pays',JSON.stringify(l));pays=l;draw()};
+  store.putPay=async x=>{readMuz();writePays([...pays.filter(i=>i.id!==x.id),x])};
+  store.delPay=async id=>{readMuz();writePays(pays.filter(i=>i.id!==id))};
   muzReady=true;
   addEventListener('storage',e=>{if(e.key?.startsWith(KEY)){try{read();readMuz();draw()}catch{}}});
   note(text);open(true);
 }
 // Общие данные для двух телефонов. Адрес базы подставляет android/build.sh, в репозитории его нет.
 const SYNC='';
-const WHO=['Акмаль','Музаффар'];
 let who=null;
 function askWho(){
   $('who').hidden=false;$('who').querySelector('button').focus();
@@ -317,6 +332,7 @@ function shared(){
   const show=()=>{
     let v=structuredClone(base);for(const o of outbox)v=put(v,o.path,o.val);
     items=Object.entries(v.items||{}).map(([id,x])=>clean({...x,id})).filter(Boolean);
+    pays=Object.entries(v.payments||{}).map(([id,x])=>cleanPay({...x,id})).filter(Boolean);
     const m=v.settings?.muz;muz=typeof m==='number'&&m>=0?m:null;
     note(outbox.length?(online?'Отправляем данные…':'Нет связи. Всё введённое сохранено в телефоне и отправится само, когда появится интернет.'):online?'Данные общие: их видят Акмаль и Музаффар.':'Нет связи. Показаны последние полученные данные.');
     draw();
@@ -345,7 +361,7 @@ function shared(){
     es.addEventListener('put',got(false));es.addEventListener('patch',got(true));
     es.onerror=()=>{online=false;show();if(es.readyState===2){clearTimeout(retry);retry=setTimeout(()=>{listen();send()},5000)}};
   }
-  store={put:({id,...x})=>write('items/'+id,x),del:id=>write('items/'+id,null),putMuz:v=>write('settings/muz',v)};
+  store={put:({id,...x})=>write('items/'+id,x),del:id=>write('items/'+id,null),putMuz:v=>write('settings/muz',v),putPay:({id,...x})=>write('payments/'+id,x),delPay:id=>write('payments/'+id,null)};
   muzReady=true;ready=true;open(true);show();listen();send();
   addEventListener('online',()=>{listen();send()});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){listen();send()}});
@@ -361,14 +377,20 @@ async function boot(){
   note('Загружаем список…');
   let db=null;try{db=await window.claude.use('db')}catch{}
   if(!db)return local(HERE);
-  const col=db.collection('items');
-  store={put:({id,...x})=>col.doc(id).set(x),del:id=>col.doc(id).delete(),putMuz:v=>db.doc('settings/shares').set({muz:v})};
+  const col=db.collection('items'),payCol=db.collection('payments');
+  let gotOld=false,gotPays=false;
+  store={put:({id,...x})=>col.doc(id).set(x),del:id=>col.doc(id).delete(),putMuz:v=>db.doc('settings/shares').set({muz:v}),putPay:({id,...x})=>payCol.doc(id).set(x),delPay:id=>payCol.doc(id).delete()};
   const slow=setTimeout(()=>{note('Список пока не загрузился. Проверьте интернет, мы продолжаем пробовать.')},10000);
   db.doc('settings/shares').onSnapshot(s=>{
     if(s.exists){const v=s.data().muz;muz=typeof v==='number'&&v>=0?v:null}else muz=undefined;
-    if(!s.metadata.fromCache)muzReady=true;
-    draw();
-  },()=>{muzReady=false;draw()});
+    if(!s.metadata.fromCache)gotOld=true;
+    muzReady=gotOld&&gotPays;draw();
+  },()=>{muzReady=gotOld=false;draw()});
+  payCol.limit(1000).onSnapshot(s=>{
+    pays=s.docs.map(d=>cleanPay({...d.data(),id:d.id})).filter(Boolean);
+    if(!s.metadata.fromCache)gotPays=true;
+    muzReady=gotOld&&gotPays;draw();
+  },()=>{muzReady=gotPays=false;draw()});
   col.limit(1000).onSnapshot(s=>{
     items=s.docs.map(d=>clean({...d.data(),id:d.id})).filter(Boolean);
     if(!s.metadata.fromCache){clearTimeout(slow);note(s.size>=1000?'Показана первая 1000 товаров.':'');open(true)}else draw();
@@ -382,7 +404,7 @@ $('form').onsubmit=async e=>{
   e.preventDefault();if(!ready)return;
   const x=check();if(!x)return;
   const was=edit;
-  x.id=was?.id??Date.now().toString(36)+Math.random().toString(36).slice(2,8);x.created=was?.created??Date.now();const old=items.find(i=>i.id===x.id);x.muz=old?.muz??null;
+  x.id=was?.id??newId();x.created=was?.created??Date.now();const old=items.find(i=>i.id===x.id);x.muz=old?.muz??null;
   const by=old?old.by:who;if(by)x.by=by;
   $('save').disabled=true;
   try{await store.put(x);edit=null;fill({date:was?'':x.date});toast(was?'Изменения сохранены':'Товар сохранён');$('name').focus({preventScroll:true})}
@@ -394,19 +416,27 @@ const onTable=async e=>{
   if(b.dataset.copy)return copy(cabShown().filter(x=>x.date===b.dataset.copy));
   const x=items.find(i=>i.id===(b.dataset.edit??b.dataset.del));if(!x||!ready)return;
   if(b.dataset.edit){edit={id:x.id,created:x.created};fill({...x,price:String(x.price).replace('.',','),logistics:String(x.logistics).replace('.',',')});location.hash='calculator';route();scrollTo({top:0});$('name').focus({preventScroll:true});keep();return}
-  try{await store.del(x.id);if(edit?.id===x.id){edit=null;mode()}toast(`Удалено: ${x.name}`,x)}catch{toast('Не удалось удалить. Попробуйте ещё раз.')}
+  try{await store.del(x.id);if(edit?.id===x.id){edit=null;mode()}toast(`Удалено: ${x.name}`,()=>store.put(x))}catch{toast('Не удалось удалить. Попробуйте ещё раз.')}
 };
-$('undo').onclick=async()=>{const x=undone;if(!x)return;try{await store.put(x);toast('Товар вернулся в список')}catch{toast('Не удалось вернуть товар. Нажмите ещё раз.',x)}};
+$('undo').onclick=async()=>{const back=undone;if(!back)return;try{await back();toast('Вернули обратно')}catch{toast('Не удалось вернуть. Нажмите ещё раз.',back)}};
 $('list').onclick=$('batches').onclick=onTable;
-const typedMuz=()=>$('muz').value.trim()?num($('muz').value):null;
-$('muz').addEventListener('input',()=>{clearErr('muz');const v=typedMuz();if(v===null||v>=0)showAkm(grand().total,v??0)});
-$('muz').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
-let queue=Promise.resolve();
-$('muz').addEventListener('change',()=>{
-  const v=typedMuz();
-  if(v!==null&&!(v>=0)){$('e-muz').textContent='Впишите сумму числом, например 4,50';$('muz').setAttribute('aria-invalid',true);return}
-  queue=queue.then(async()=>{try{await store.putMuz(v);toast('Музаффар сохранён')}catch{toast('Не удалось сохранить. Впишите сумму ещё раз.')}});
-});
+$('muz').addEventListener('input',()=>clearErr('muz'));
+$('pay').onsubmit=async e=>{
+  e.preventDefault();if(!muzReady||$('pay-add').disabled)return;
+  const v=num($('muz').value);
+  if(!(v>0)){$('e-muz').textContent='Впишите сумму числом, например 500';$('muz').setAttribute('aria-invalid',true);$('muz').focus();return}
+  const x={id:newId(),sum:v,created:Date.now(),...(who?{by:who}:{})};
+  $('pay-add').disabled=true;
+  try{await store.putPay(x);$('muz').value='';toast('Сумма добавлена: '+usd(v))}catch{toast('Не удалось сохранить. Нажмите «Добавить» ещё раз.')}
+  $('pay-add').disabled=!muzReady;
+};
+$('pays').onclick=async e=>{
+  const id=e.target.dataset?.pay,x=id&&allPays().find(i=>i.id===id);if(!x)return;
+  try{
+    if(id==='old'){await store.putMuz(null);toast('Удалено: '+usd(x.sum),()=>store.putMuz(x.sum))}
+    else{await store.delPay(id);toast('Удалено: '+usd(x.sum),()=>store.putPay(x))}
+  }catch{toast('Не удалось удалить. Попробуйте ещё раз.')}
+};
 $('search').oninput=draw;
 $('month').onchange=$('cab-search').oninput=drawCab;
 $('batches').addEventListener('toggle',e=>{const d=e.target.dataset.day;if(d)closed[e.target.open?'delete':'add'](d)},true);
