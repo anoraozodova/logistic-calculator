@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Калькулятор логистики</title>
+<meta name="claude:search" content="Калькулятор цены товара с учётом логистики. Человек вводит дату прихода, наименование, количество, цену в долларах и логистику, а страница сразу считает себестоимость, цену продажи и доход за штуку. Товары сохраняются в список с поиском, правкой, удалением и копированием в Excel. Черничная палитра, цена показана слоями торта; также: учёт товара, наценка, landed cost calculator.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
+<style>
+/* Черничный торт: глазурь, крем, конфитюр, ваниль, бисквит */
+:root{color-scheme:light;--glaze:#1d223f;--cream:#888cbb;--compote:#51446b;--vanilla:#f3ebdd;--sponge:#6c8dba;--field:#fffaf0;--line:#cdc3b8;--err:#96153f;--font:"Onest",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--vanilla);color:var(--glaze);font:16px/1.5 var(--font);overflow-x:clip;font-variant-numeric:tabular-nums}
+.band{padding:clamp(24px,4vw,52px) max(16px,calc((100vw - 1160px)/2))}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 24px;letter-spacing:-.02em;font-weight:600}
+h2{font-size:28px;line-height:1.1;margin:0;font-weight:600}
+.top{background:var(--cream)}
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,48px)}
+form{background:var(--vanilla);border-radius:16px;padding:clamp(18px,2.4vw,28px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-content:start}
+.wide{grid-column:1/-1}
+label{display:block;font-weight:600;font-size:15px;margin-bottom:6px}
+input{width:100%;height:48px;padding:0 13px;border:1px solid var(--cream);border-radius:10px;background:var(--field);color:var(--glaze);font:inherit;font-size:17px}
+input::placeholder{color:var(--compote)}
+.usd{position:relative}.usd input{padding-left:30px}.usd::before{content:"$";position:absolute;left:13px;top:11px;color:var(--compote);font-size:17px}
+input[aria-invalid=true]{border:2px solid var(--err)}
+small{display:block;font-size:13.5px;color:var(--compote);margin-top:5px}.err{color:var(--err);font-weight:500}.err:empty{display:none}
+button{min-height:44px;padding:0 16px;border:1px solid var(--cream);border-radius:10px;background:transparent;color:var(--compote);font:600 15px/1.2 var(--font);cursor:pointer}
+button:hover{border-color:currentColor}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--sponge);outline-offset:2px}
+.main{background:var(--glaze);color:var(--vanilla);border-color:var(--glaze);font-size:17px;min-height:52px;flex:1}.main:hover{background:var(--compote)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.date{display:flex;gap:8px}.date input{flex:1}
+.cake{display:flex;flex-direction:column;min-height:560px;border-radius:16px;overflow:hidden}
+.cake p{margin:0}.cake>div{padding:12px clamp(18px,2.4vw,28px)}
+.glaze{background:var(--glaze);color:var(--vanilla);padding-block:22px!important}
+.glaze b{display:block;font-size:clamp(50px,7.4vw,84px);line-height:1;letter-spacing:-.03em;font-weight:600;margin:8px 0;overflow-wrap:anywhere}
+.layer{flex:1 1 66px;display:flex;justify-content:space-between;align-items:center;gap:16px;transition:flex-grow .25s}
+.layer b{font-size:clamp(24px,3vw,32px);line-height:1.15;font-weight:600;overflow-wrap:anywhere;text-align:right}
+.layer p{font-weight:500}.f{font-size:14px;font-weight:400;display:block}
+.c3{background:var(--compote);color:var(--vanilla)}.c2{background:var(--sponge)}.c1{background:var(--vanilla)}
+.plate{background:var(--field);display:flex;justify-content:space-between;align-items:center;gap:16px}
+.plate b{font-size:clamp(24px,3vw,32px);font-weight:600;overflow-wrap:anywhere;text-align:right}
+.head{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-bottom:22px}
+.head input{width:240px;height:44px;font-size:16px}
+.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;background:var(--glaze);color:var(--vanilla);border-radius:16px;padding:20px clamp(18px,2.4vw,28px);margin:0 0 8px}
+dl{margin:0}dt{font-size:14px;color:var(--compote)}.sum dt{color:#c3c6e4}dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.sum dd{font-size:clamp(20px,2.6vw,28px)}
+article{padding:20px 0;border-bottom:1px solid var(--line)}
+article header{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center;margin-bottom:12px}
+h3{margin:0;font-size:20px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}
+article header div:first-child{flex:1 1 220px}
+article dl{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 18px;align-items:end}
+article dd{font-size:18px}.big dd{font-size:22px}
+.empty{color:var(--compote);padding:28px 0;max-width:56ch;margin:0}
+#note{margin:0 0 16px;color:var(--compote);font-size:15px}#note:empty{display:none}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--compote);color:var(--vanilla);border-radius:12px;padding:8px 16px;display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100vw - 32px);min-height:56px}
+#toast button{color:var(--vanilla)}
+[hidden]{display:none!important}
+@media(max-width:820px){.calc{grid-template-columns:minmax(0,1fr)}.cake{min-height:520px}article dl{grid-template-columns:repeat(3,minmax(0,1fr))}.sum{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){article dl{grid-template-columns:repeat(2,minmax(0,1fr))}.head input{width:100%}.date{flex-wrap:wrap}.date input{flex:1 0 170px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<section class="band top">
+<h1 id="title">Калькулятор логистики</h1>
+<div class="calc">
+<form id="form" novalidate>
+  <div class="wide"><label for="name">Наименование</label><input id="name" autocomplete="off" maxlength="200" aria-describedby="e-name"><small class="err" id="e-name"></small></div>
+  <div class="wide"><label for="date">Дата прихода товара</label><div class="date"><input id="date" type="date" aria-describedby="e-date"><button type="button" id="today">Сегодня</button></div><small class="err" id="e-date"></small></div>
+  <div><label for="qty">Поступило, штук</label><input id="qty" inputmode="numeric" autocomplete="off" aria-describedby="e-qty"><small class="err" id="e-qty"></small></div>
+  <div><label for="price">Цена за штуку</label><div class="usd"><input id="price" inputmode="decimal" autocomplete="off" aria-describedby="e-price"></div><small class="err" id="e-price"></small></div>
+  <div class="wide"><label for="logistics">Логистика за весь этот товар</label><div class="usd"><input id="logistics" inputmode="decimal" autocomplete="off" aria-describedby="h-log e-logistics"></div><small id="h-log">Общая сумма за партию, калькулятор сам разделит её на штуки</small><small class="err" id="e-logistics"></small></div>
+  <div class="wide row"><button class="main" id="save">Сохранить товар</button><button type="button" id="cancel">Очистить</button></div>
+</form>
+<div class="cake">
+  <div class="glaze"><p>Цена продажи за штуку</p><b id="o-sale">$0</b><span class="f" id="f-sale"></span></div>
+  <div class="layer c3" id="b3"><p>Доход с штуки<span class="f" id="f-profit"></span></p><b id="o-profit">$0</b></div>
+  <div class="layer c2" id="b2"><p>Логистика на штуку<span class="f" id="f-per"></span></p><b id="o-per">$0</b></div>
+  <div class="layer c1" id="b1"><p>Цена товара</p><b id="o-price">$0</b></div>
+  <div class="plate"><p>Себестоимость штуки<span class="f" id="f-cost"></span></p><b id="o-cost">$0</b></div>
+</div>
+</div>
+</section>
+<section class="band">
+<div class="head"><h2>Сохранённые товары</h2><div class="row"><input id="search" type="search" placeholder="Найти по названию" aria-label="Найти по названию"><button type="button" id="copy">Скопировать для Excel</button></div></div>
+<p id="note" role="status"></p>
+<dl class="sum" id="sum"></dl>
+<div id="list"></div>
+</section>
+</main>
+<div id="toast" role="status" hidden><span id="t-text"></span><button type="button" id="undo">Вернуть</button></div>
+<script>
+{
+const MARKUP=1.4, KEY='logistics-items-v1', F=['name','date','qty','price','logistics'];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const usd=n=>(n<0?'−$':'$')+cents(Math.abs(n)).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2});
+const int=n=>n.toLocaleString('ru-RU');
+const day=d=>d.split('-').reverse().join('.');
+// Понимает «1 200,50», «1200.50» и «1,200.50»: последний разделитель считается дробным.
+function num(s){
+  s=s.replace(/[\s$]/g,'');
+  const c=s.lastIndexOf(','),d=s.lastIndexOf('.');
+  if(c>=0&&d>=0)s=c>d?s.replace(/\./g,''):s.replace(/,/g,'');
+  s=s.replace(',','.');
+  return /^(\d+\.?\d*|\.\d+)$/.test(s)?Number(s):NaN;
+}
+const cents=n=>Math.round((n+Number.EPSILON)*100)/100;
+function calc(x){
+  const per=x.logistics/x.qty, cost=per+x.price, sale=cost*MARKUP;
+  // gain: доход для показа, сходится до цента с округлёнными ценами рядом. Итоги считаются без округления.
+  return{per,cost,sale,profit:sale-cost,gain:cents(sale)-cents(cost)};
+}
+let items=[],edit=null,ready=false,store=null,undone=null,timer;
+
+const values=()=>Object.fromEntries(F.map(i=>[i,$(i).value]));
+const parsed=()=>({name:$('name').value.trim(),date:$('date').value,qty:num($('qty').value),price:num($('price').value),logistics:num($('logistics').value)});
+function live(){
+  const x=parsed(), ok=x.qty>0&&x.price>=0&&x.logistics>=0, r=ok?calc(x):{per:0,cost:0,sale:0,profit:0,gain:0};
+  const put=(k,v)=>$('o-'+k).textContent=ok?usd(v):'$0';
+  put('sale',r.sale);put('cost',r.cost);put('profit',r.gain);put('per',r.per);put('price',x.price);
+  $('f-per').textContent=ok?`${usd(x.logistics)} ÷ ${int(x.qty)}`:'логистика ÷ штуки';
+  $('f-cost').textContent=ok?`${usd(r.per)} + ${usd(x.price)}`:'логистика на штуку + цена';
+  $('f-sale').textContent=ok?`${usd(r.cost)} × 1,4`:'себестоимость × 1,4';
+  $('f-profit').textContent=ok?`${usd(r.sale)} − ${usd(r.cost)}`:'цена продажи − себестоимость';
+  // Толщина слоя торта = доля в цене продажи.
+  [x.price,r.per,r.profit].forEach((v,i)=>{$('b'+(i+1)).style.flexGrow=ok&&r.sale?v/r.sale:1/3});
+}
+function check(){
+  const x=parsed(),e={
+    name:x.name?'':'Впишите название товара',date:x.date?'':'Укажите дату прихода',
+    qty:x.qty>0&&Number.isInteger(x.qty)?'':'Нужно целое число больше нуля',
+    price:x.price>=0?'':'Впишите цену числом, например 5,50',
+    logistics:x.logistics>=0?'':'Впишите сумму числом, а если логистики нет, то 0'};
+  F.forEach(i=>{$('e-'+i).textContent=e[i];$(i).setAttribute('aria-invalid',!!e[i])});
+  const bad=F.find(i=>e[i]);if(bad)$(bad).focus();
+  return bad?null:x;
+}
+function clearErr(i){$('e-'+i).textContent='';$(i).removeAttribute('aria-invalid')}
+function mode(){
+  $('title').textContent=edit?'Изменить товар':'Калькулятор логистики';
+  $('save').textContent=edit?'Сохранить изменения':'Сохранить товар';
+  $('cancel').textContent=edit?'Отменить':'Очистить';
+}
+function fill(x){F.forEach(i=>{$(i).value=x[i]??'';clearErr(i)});live();mode()}
+function shown(){
+  const q=$('search').value.trim().toLowerCase();
+  return items.filter(x=>x.name.toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created);
+}
+function draw(){
+  const l=shown(),t={q:0,s:0,p:0};
+  l.forEach(x=>{const r=calc(x);t.q+=x.qty;t.s+=r.cost*x.qty;t.p+=r.profit*x.qty});
+  $('sum').hidden=!l.length;$('copy').disabled=!l.length;
+  $('sum').innerHTML=[['Товаров',int(l.length)],['Штук',int(t.q)],['Вложено с логистикой',usd(t.s)],['Доход, если продать всё',usd(t.p)]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+  $('list').innerHTML=l.map(x=>{const r=calc(x),c=(a,b,k='')=>`<div class="${k}"><dt>${a}</dt><dd>${b}</dd></div>`;
+    return `<article><header><div><h3>${esc(x.name)}</h3><small>Приехал ${esc(day(x.date))}</small></div><div class="row"><button type="button" data-edit="${esc(x.id)}" aria-label="Изменить: ${esc(x.name)}">Изменить</button><button type="button" data-del="${esc(x.id)}" aria-label="Удалить: ${esc(x.name)}">Удалить</button></div></header><dl>${c('Штук',int(x.qty))+c('Цена',usd(x.price))+c('Логистика за партию',usd(x.logistics))+c('Себестоимость',usd(r.cost))+c('Цена продажи',usd(r.sale),'big')+c('Доход с штуки',usd(r.gain),'big')}</dl></article>`}).join('')
+    ||(ready?`<p class="empty">${items.length?'По этому названию ничего не нашлось.':'Здесь появятся ваши товары. Заполните поля выше и нажмите «Сохранить товар».'}</p>`:'');
+}
+function toast(text,back){
+  undone=back;$('t-text').textContent=text;$('undo').hidden=!back;$('toast').hidden=false;
+  clearTimeout(timer);timer=setTimeout(()=>{$('toast').hidden=true},back?10000:4000);
+}
+function open(on){ready=on;$('save').disabled=!on;draw()}
+const clean=o=>{try{const x={id:String(o.id),name:String(o.name),date:String(o.date),qty:+o.qty,price:+o.price,logistics:+o.logistics,created:+o.created||0};return x.qty>0&&x.price>=0&&x.logistics>=0?x:null}catch{return null}};
+
+// Хранилище: на обычном сайте это память браузера, внутри Claude общая база страницы.
+function local(note){
+  const read=()=>{items=JSON.parse(localStorage.getItem(KEY)||'[]').map(clean).filter(Boolean)};
+  const write=l=>{localStorage.setItem(KEY,JSON.stringify(l));items=l;draw()};
+  try{read();localStorage.setItem(KEY+'-test','1');localStorage.removeItem(KEY+'-test')}
+  catch{$('note').textContent='Браузер не даёт сохранять данные. Считать можно, но список не запомнится.';open(false);return}
+  store={async put(x){read();write([...items.filter(i=>i.id!==x.id),x])},async del(id){read();write(items.filter(i=>i.id!==id))}};
+  addEventListener('storage',e=>{if(e.key===KEY){try{read();draw()}catch{}}});
+  $('note').textContent=note;open(true);
+}
+async function boot(){
+  open(false);
+  const HERE='Список хранится в этом браузере, на другом устройстве его не будет.';
+  if(!window.claude?.use)return local(HERE);
+  $('note').textContent='Загружаем список…';
+  let db=null;try{db=await window.claude.use('db')}catch{}
+  if(!db)return local(HERE);
+  const col=db.collection('items');
+  store={put:({id,...x})=>col.doc(id).set(x),del:id=>col.doc(id).delete()};
+  const slow=setTimeout(()=>{$('note').textContent='Список пока не загрузился. Проверьте интернет, мы продолжаем пробовать.'},10000);
+  col.limit(1000).onSnapshot(s=>{
+    items=s.docs.map(d=>clean({...d.data(),id:d.id})).filter(Boolean);
+    if(!s.metadata.fromCache){clearTimeout(slow);$('note').textContent=s.size>=1000?'Показана первая 1000 товаров.':'';open(true)}else draw();
+  },()=>{clearTimeout(slow);$('note').textContent='Связь со списком потеряна. Обновите страницу, чтобы сохранять товары.';open(false)});
+}
+
+F.forEach(i=>$(i).addEventListener('input',()=>{clearErr(i);live()}));
+$('today').onclick=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');$('date').value=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;clearErr('date');keep()};
+$('cancel').onclick=()=>{edit=null;fill({})};
+$('form').onsubmit=async e=>{
+  e.preventDefault();if(!ready)return;
+  const x=check();if(!x)return;
+  const was=edit;
+  x.id=was?.id??Date.now().toString(36)+Math.random().toString(36).slice(2,8);x.created=was?.created??Date.now();
+  $('save').disabled=true;
+  try{await store.put(x);edit=null;fill({date:was?'':x.date});toast(was?'Изменения сохранены':'Товар сохранён');$('name').focus({preventScroll:true})}
+  catch{toast('Не удалось сохранить. Данные остались в полях, попробуйте ещё раз.')}
+  $('save').disabled=!ready;keep();
+};
+$('list').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const x=items.find(i=>i.id===(b.dataset.edit??b.dataset.del));if(!x||!ready)return;
+  if(b.dataset.edit){edit={id:x.id,created:x.created};fill({...x,price:String(x.price).replace('.',','),logistics:String(x.logistics).replace('.',',')});scrollTo({top:0});$('name').focus({preventScroll:true});keep();return}
+  try{await store.del(x.id);if(edit?.id===x.id){edit=null;mode()}toast(`Удалено: ${x.name}`,x)}catch{toast('Не удалось удалить. Попробуйте ещё раз.')}
+};
+$('undo').onclick=async()=>{const x=undone;if(!x)return;try{await store.put(x);toast('Товар вернулся в список')}catch{toast('Не удалось вернуть товар. Нажмите ещё раз.',x)}};
+$('search').oninput=draw;
+$('copy').onclick=async()=>{
+  const n=v=>String(cents(v)).replace('.',','), s=v=>(/^[=+\-@]/.test(v)?"'":'')+v.replace(/[\t\r\n]/g,' ');
+  const rows=shown().map(x=>{const r=calc(x);return[day(x.date),s(x.name),x.qty,n(x.price),n(x.logistics),n(r.cost),n(r.sale),n(r.gain)]});
+  const text=[['Дата','Наименование','Поступление, шт','Цена, $','Логистика, $','Себестоимость шт, $','Цена продажи, $','Доход с шт, $'],...rows].map(r=>r.join('\t')).join('\n');
+  try{await navigator.clipboard.writeText(text);toast('Скопировано. Вставьте в Excel через Ctrl+V.')}catch{toast('Браузер не разрешил копирование.')}
+};
+// Недописанная форма переживает обновление страницы.
+const hot=window.claude?.hot;
+function keep(){hot?.snapshot?.(()=>({f:values(),edit}))}
+$('form').addEventListener('input',keep);
+const start=d=>{edit=d?.edit??null;fill(d?.f??{})};
+fill({});
+if(hot?.ready)hot.ready(start);else start(hot?.data);
+boot();
+}
+</script>
+</body>
+</html>
