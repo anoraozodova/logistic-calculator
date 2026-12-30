@@ -60,6 +60,7 @@ thead .name{background:var(--glaze);font-weight:500}
 .batch b{font-weight:700}
 td .row{flex-wrap:nowrap;gap:6px}td button{padding:0 11px;font-size:14px;background:var(--field)}
 .sum.three{background:var(--vanilla);color:var(--glaze);grid-template-columns:repeat(3,minmax(0,1fr))}.three dt{color:var(--compote)!important}
+.cell{padding:4px}.cell input{width:104px;height:44px;text-align:right;padding:0 9px;font-size:16px;border-radius:7px}
 tfoot td{background:var(--glaze)!important;color:var(--vanilla);font-weight:600;border-color:var(--compote);border-bottom:0}
 .empty{color:var(--compote);padding:28px 0;max-width:56ch;margin:0}
 .note{margin:0 0 16px;color:var(--compote);font-size:15px}.note:empty{display:none}
@@ -96,7 +97,6 @@ details .scroll{margin:8px 0 10px}
   <div><label for="qty">Поступило, штук</label><input id="qty" inputmode="numeric" autocomplete="off" aria-describedby="e-qty"><small class="err" id="e-qty"></small></div>
   <div><label for="price">Цена за штуку</label><div class="usd"><input id="price" inputmode="decimal" autocomplete="off" aria-describedby="e-price"></div><small class="err" id="e-price"></small></div>
   <div class="wide"><label for="logistics">Логистика за весь этот товар</label><div class="usd"><input id="logistics" inputmode="decimal" autocomplete="off" aria-describedby="h-log e-logistics"></div><small id="h-log">Общая сумма за партию, калькулятор сам разделит её на штуки</small><small class="err" id="e-logistics"></small></div>
-  <div class="wide"><label for="muz">Музаффар</label><div class="usd"><input id="muz" inputmode="decimal" autocomplete="off" aria-describedby="h-muz e-muz"></div><small id="h-muz">Вычитается из общей суммы всех товаров. Можно оставить пустым</small><small class="err" id="e-muz"></small></div>
   <div class="wide row"><button class="main" id="save">Сохранить товар</button><button type="button" id="cancel">Очистить</button></div>
 </form>
 <div class="cake">
@@ -106,7 +106,6 @@ details .scroll{margin:8px 0 10px}
   <div class="layer c1" id="b1"><p>Цена товара</p><b id="o-price">$0</b></div>
   <div class="plate"><p>Себестоимость штуки<span class="f" id="f-cost"></span></p><b id="o-cost">$0</b></div>
   <div class="plate"><p>Общая сумма всех товаров<span class="f" id="f-total"></span></p><b id="o-total">$0</b></div>
-  <div class="plate"><p>Акмаль<span class="f" id="f-akm"></span></p><b id="o-akm">$0</b></div>
 </div>
 </div>
 </section>
@@ -137,7 +136,7 @@ details .scroll{margin:8px 0 10px}
 <div id="toast" role="status" hidden><span id="t-text"></span><button type="button" id="undo">Вернуть</button></div>
 <script>
 {
-const MARKUP=1.4, KEY='logistics-items-v1', F=['name','date','qty','price','logistics','muz'];
+const MARKUP=1.4, KEY='logistics-items-v1', F=['name','date','qty','price','logistics'];
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const usd=n=>(n<0?'−$':'$')+cents(Math.abs(n)).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -166,7 +165,7 @@ function grand(){
 let items=[],edit=null,ready=false,store=null,undone=null,timer;
 
 const values=()=>Object.fromEntries(F.map(i=>[i,$(i).value]));
-const parsed=()=>({name:$('name').value.trim(),date:$('date').value,qty:num($('qty').value),price:num($('price').value),logistics:num($('logistics').value),muz:$('muz').value.trim()?num($('muz').value):null});
+const parsed=()=>({name:$('name').value.trim(),date:$('date').value,qty:num($('qty').value),price:num($('price').value),logistics:num($('logistics').value)});
 function live(){
   const x=parsed(), ok=x.qty>0&&x.price>=0&&x.logistics>=0, r=ok?calc(x):{per:0,cost:0,sale:0,profit:0,gain:0};
   const put=(k,v)=>$('o-'+k).textContent=ok?usd(v):'$0';
@@ -183,8 +182,7 @@ function check(){
     name:x.name?'':'Впишите название товара',date:x.date?'':'Укажите дату прихода',
     qty:x.qty>0&&Number.isInteger(x.qty)?'':'Нужно целое число больше нуля',
     price:x.price>=0?'':'Впишите цену числом, например 5,50',
-    logistics:x.logistics>=0?'':'Впишите сумму числом, а если логистики нет, то 0',
-    muz:x.muz===null||x.muz>=0?'':'Впишите сумму числом или оставьте пустым'};
+    logistics:x.logistics>=0?'':'Впишите сумму числом, а если логистики нет, то 0'};
   F.forEach(i=>{$('e-'+i).textContent=e[i];$(i).setAttribute('aria-invalid',!!e[i])});
   const bad=F.find(i=>e[i]);if(bad)$(bad).focus();
   return bad?null:x;
@@ -207,7 +205,7 @@ function byBatch(l){const g=new Map();l.forEach(x=>g.set(x.date,[...(g.get(x.dat
 const head=all=>'<thead><tr><th class="t">Дата прихода</th><th class="t name">Наименование</th><th>Поступление, шт</th><th>Цена за штуку</th><th>Логистика за партию</th><th>Себестоимость штуки</th><th>Цена продажи (+40%)</th><th>Доход с штуки</th>'+(all?'<th>Общая сумма</th>':'')+'<th>Музаффар</th>'+(all?'<th>Акмаль</th>':'')+'<th class="t">Действия</th></tr></thead>';
 function row(x,all){
   const r=calc(x),id=esc(x.id),name=esc(x.name);
-  return `<tr><td class="t">${esc(day(x.date))}</td><td class="t name">${name}</td><td>${int(x.qty)}</td><td>${usd(x.price)}</td><td>${usd(x.logistics)}</td><td class="auto">${usd(r.cost)}</td><td class="auto key">${usd(r.sale)}</td><td class="auto key">${usd(r.gain)}</td>${all?'<td class="auto"></td>':''}<td>${x.muz==null?'—':usd(x.muz)}</td>${all?'<td class="auto"></td>':''}<td><div class="row"><button type="button" data-edit="${id}" aria-label="Изменить: ${name}">Изменить</button><button type="button" data-del="${id}" aria-label="Удалить: ${name}">Удалить</button></div></td></tr>`;
+  return `<tr><td class="t">${esc(day(x.date))}</td><td class="t name">${name}</td><td>${int(x.qty)}</td><td>${usd(x.price)}</td><td>${usd(x.logistics)}</td><td class="auto">${usd(r.cost)}</td><td class="auto key">${usd(r.sale)}</td><td class="auto key">${usd(r.gain)}</td>${all?'<td class="auto"></td>':''}<td class="cell"><input data-muz="${id}" inputmode="decimal" autocomplete="off" placeholder="$" value="${x.muz==null?'':String(x.muz).replace('.',',')}" aria-label="Музаффар: ${name}"${ready?'':' disabled'}></td>${all?'<td class="auto"></td>':''}<td><div class="row"><button type="button" data-edit="${id}" aria-label="Изменить: ${name}">Изменить</button><button type="button" data-del="${id}" aria-label="Удалить: ${name}">Удалить</button></div></td></tr>`;
 }
 const table=(body,label,all)=>`<div class="scroll" tabindex="0" role="region" aria-label="${esc(label)}"><table>${head(all)}${body}</table></div>`;
 const facts=t=>`<span>${int(t.qty)} шт</span><span>Логистика ${usd(t.log)}</span><span>Вложено ${usd(t.spent)}</span><span>Доход ${usd(t.profit)}</span>`;
@@ -220,16 +218,27 @@ function foot(){
 function drawGrand(){
   const g=grand();
   $('o-total').textContent=usd(g.total);$('f-total').textContent=`${usd(g.gain)} + ${usd(g.cost)}`;
-  $('o-akm').textContent=usd(g.akm);$('f-akm').textContent=`${usd(g.total)} − ${usd(g.muz)} (Музаффар)`;
   $('cab-grand').innerHTML=[['Общая сумма всех товаров',g.total],['Музаффар',g.muz],['Акмаль',g.akm]].map(([a,b])=>`<div><dt>${a}</dt><dd>${usd(b)}</dd></div>`).join('');
+}
+// Пока человек печатает в ячейке или нажимает кнопку, таблицу не пересобираем, только итоги.
+let pending=false,pressing=false,release;
+const typing=()=>document.activeElement?.matches?.('[data-muz]');
+function flush(){if(pending&&!typing()&&!pressing)draw()}
+function swap(el,html){
+  const left=new Map([...el.querySelectorAll('.scroll')].map(e=>[e.ariaLabel,e.scrollLeft]));
+  el.innerHTML=html;
+  el.querySelectorAll('.scroll').forEach(e=>{e.scrollLeft=left.get(e.ariaLabel)||0});
 }
 function draw(){
   drawGrand();
+  const f=document.querySelector('#list tfoot');
+  if(typing()||pressing){pending=true;if(f)f.outerHTML=foot();return}
+  pending=false;
   const l=shown();
   $('sum').hidden=!l.length;$('copy').disabled=!l.length;
   $('sum').innerHTML=totals(['Товаров',int(l.length)],sums(l));
-  $('list').innerHTML=l.length?table(byBatch(l).map(([d,g])=>`<tbody><tr class="batch"><th colspan="12" scope="rowgroup"><div><b>Партия ${esc(day(d))}</b>${facts(sums(g))}</div></th></tr>${g.map(x=>row(x,true)).join('')}</tbody>`).join('')+foot(),'Таблица товаров',true)
-    :empty('По этому названию ничего не нашлось.','Здесь появится таблица с вашими товарами. Заполните поля выше и нажмите «Сохранить товар».');
+  swap($('list'),l.length?table(byBatch(l).map(([d,g])=>`<tbody><tr class="batch"><th colspan="12" scope="rowgroup"><div><b>Партия ${esc(day(d))}</b>${facts(sums(g))}</div></th></tr>${g.map(x=>row(x,true)).join('')}</tbody>`).join('')+foot(),'Таблица товаров',true)
+    :empty('По этому названию ничего не нашлось.','Здесь появится таблица с вашими товарами. Заполните поля выше и нажмите «Сохранить товар».'));
   drawCab();
 }
 const closed=new Set();
@@ -240,8 +249,8 @@ function drawCab(){
   const l=cabShown(),g=byBatch(l);
   $('cab-sum').hidden=!l.length;$('cab-copy').disabled=!l.length;
   $('cab-sum').innerHTML=totals(['Партий',int(g.length)],sums(l));
-  $('batches').innerHTML=g.map(([d,x])=>`<details data-day="${esc(d)}"${closed.has(d)?'':' open'}><summary><h2>Партия ${esc(day(d))}</h2>${facts(sums(x))}</summary>${table('<tbody>'+x.map(i=>row(i,false)).join('')+'</tbody>','Партия '+day(d))}<button type="button" data-copy="${esc(d)}">Скопировать эту партию для Excel</button></details>`).join('')
-    ||empty('За этот период такого товара нет.','Здесь будут таблицы всех партий. Добавьте первый товар в калькуляторе.');
+  swap($('batches'),g.map(([d,x])=>`<details data-day="${esc(d)}"${closed.has(d)?'':' open'}><summary><h2>Партия ${esc(day(d))}</h2>${facts(sums(x))}</summary>${table('<tbody>'+x.map(i=>row(i,false)).join('')+'</tbody>','Партия '+day(d))}<button type="button" data-copy="${esc(d)}">Скопировать эту партию для Excel</button></details>`).join('')
+    ||empty('За этот период такого товара нет.','Здесь будут таблицы всех партий. Добавьте первый товар в калькуляторе.'));
 }
 function monthName(k){const[y,m]=k.split('-');const t=new Date(+y,m-1,1).toLocaleDateString('ru-RU',{month:'long'});return t[0].toUpperCase()+t.slice(1)+' '+y}
 function route(){
@@ -290,7 +299,7 @@ $('form').onsubmit=async e=>{
   e.preventDefault();if(!ready)return;
   const x=check();if(!x)return;
   const was=edit;
-  x.id=was?.id??Date.now().toString(36)+Math.random().toString(36).slice(2,8);x.created=was?.created??Date.now();
+  x.id=was?.id??Date.now().toString(36)+Math.random().toString(36).slice(2,8);x.created=was?.created??Date.now();x.muz=items.find(i=>i.id===x.id)?.muz??null;
   $('save').disabled=true;
   try{await store.put(x);edit=null;fill({date:was?'':x.date});toast(was?'Изменения сохранены':'Товар сохранён');$('name').focus({preventScroll:true})}
   catch{toast('Не удалось сохранить. Данные остались в полях, попробуйте ещё раз.')}
@@ -300,11 +309,29 @@ const onTable=async e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.copy)return copy(cabShown().filter(x=>x.date===b.dataset.copy));
   const x=items.find(i=>i.id===(b.dataset.edit??b.dataset.del));if(!x||!ready)return;
-  if(b.dataset.edit){edit={id:x.id,created:x.created};fill({...x,price:String(x.price).replace('.',','),logistics:String(x.logistics).replace('.',','),muz:x.muz==null?'':String(x.muz).replace('.',',')});location.hash='calculator';route();scrollTo({top:0});$('name').focus({preventScroll:true});keep();return}
+  if(b.dataset.edit){edit={id:x.id,created:x.created};fill({...x,price:String(x.price).replace('.',','),logistics:String(x.logistics).replace('.',',')});location.hash='calculator';route();scrollTo({top:0});$('name').focus({preventScroll:true});keep();return}
   try{await store.del(x.id);if(edit?.id===x.id){edit=null;mode()}toast(`Удалено: ${x.name}`,x)}catch{toast('Не удалось удалить. Попробуйте ещё раз.')}
 };
 $('undo').onclick=async()=>{const x=undone;if(!x)return;try{await store.put(x);toast('Товар вернулся в список')}catch{toast('Не удалось вернуть товар. Нажмите ещё раз.',x)}};
 $('list').onclick=$('batches').onclick=onTable;
+let queue=Promise.resolve();
+const saveMuz=e=>{
+  const f=e.target;if(!f.dataset.muz||!ready)return;
+  const v=f.value.trim()?num(f.value):null,bad=v!==null&&!(v>=0);
+  f.setAttribute('aria-invalid',bad);
+  if(bad)return toast('Музаффар не сохранён: впишите сумму числом, например 4,50');
+  queue=queue.then(async()=>{
+    const x=items.find(i=>i.id===f.dataset.muz);if(!x||x.muz===v)return;
+    try{await store.put({...x,muz:v})}catch{toast('Не удалось сохранить Музаффара. Впишите сумму ещё раз.')}
+  });
+};
+for(const el of[$('list'),$('batches')]){
+  el.addEventListener('change',saveMuz);
+  el.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.muz)e.target.blur()});
+  el.addEventListener('focusout',()=>setTimeout(flush,0));
+}
+addEventListener('pointerdown',()=>{pressing=true;clearTimeout(release)},true);
+for(const k of['pointerup','pointercancel'])addEventListener(k,()=>{clearTimeout(release);release=setTimeout(()=>{pressing=false;flush()},350)},true);
 $('search').oninput=draw;
 $('month').onchange=$('cab-search').oninput=drawCab;
 $('batches').addEventListener('toggle',e=>{const d=e.target.dataset.day;if(d)closed[e.target.open?'delete':'add'](d)},true);
