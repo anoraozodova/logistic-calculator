@@ -7,7 +7,10 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.View;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -20,10 +23,16 @@ import java.io.IOException;
 public class MainActivity extends Activity {
     private static final String HOST = "app.local";
     private WebView web;
+    private long opened;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        open(state);
+    }
+
+    private void open(Bundle state) {
+        opened = SystemClock.elapsedRealtime();
         web = new WebView(this);
         web.setBackgroundColor(getColor(R.color.cream));
         setContentView(web);
@@ -45,6 +54,18 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 return !HOST.equals(r.getUrl().getHost());
+            }
+
+            /** Android закрыл страницу (обычно не хватило памяти): открываем её заново, данные уже на диске. */
+            @Override
+            public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                boolean again = SystemClock.elapsedRealtime() - opened > 3000;
+                setContentView(new View(MainActivity.this));
+                v.destroy();
+                web = null;
+                if (again) open(null);
+                else finish();
+                return true;
             }
         });
         if (state == null || web.restoreState(state) == null) web.loadUrl("https://" + HOST + "/index.html");
@@ -70,18 +91,18 @@ public class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
-        web.saveState(out);
+        if (web != null) web.saveState(out);
     }
 
     @Override
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
+        if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }
 
     @Override
     protected void onDestroy() {
-        web.destroy();
+        if (web != null) web.destroy();
         super.onDestroy();
     }
 
