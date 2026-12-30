@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Калькулятор логистики</title>
-<meta name="claude:search" content="Калькулятор цены товара с учётом логистики. Человек вводит дату прихода, наименование, количество, цену в долларах и логистику, а страница сразу считает себестоимость, цену продажи и доход за штуку. Товары сохраняются в список с поиском, правкой, удалением и копированием в Excel. Черничная палитра, цена показана слоями торта; также: учёт товара, наценка, landed cost calculator.">
+<meta name="claude:search" content="Калькулятор цены товара с учётом логистики. Человек вводит дату прихода, наименование, количество, цену в долларах и логистику, а страница сразу считает себестоимость, цену продажи и доход за штуку. Товары сохраняются в таблицу как в Excel, по партиям, с поиском, правкой, удалением и копированием в Excel. Черничная палитра, цена показана слоями торта; также: учёт товара, наценка, landed cost calculator.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
 <style>
 /* Черничный торт: глазурь, крем, конфитюр, ваниль, бисквит */
@@ -45,19 +45,26 @@ button:hover{border-color:currentColor}button:disabled{opacity:.5;cursor:default
 .sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;background:var(--glaze);color:var(--vanilla);border-radius:16px;padding:20px clamp(18px,2.4vw,28px);margin:0 0 8px}
 dl{margin:0}dt{font-size:14px;color:var(--compote)}.sum dt{color:#c3c6e4}dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 .sum dd{font-size:clamp(20px,2.6vw,28px)}
-article{padding:20px 0;border-bottom:1px solid var(--line)}
-article header{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center;margin-bottom:12px}
-h3{margin:0;font-size:20px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}
-article header div:first-child{flex:1 1 220px}
-article dl{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 18px;align-items:end}
-article dd{font-size:18px}.big dd{font-size:22px}
+.scroll{overflow-x:auto;border:1px solid var(--cream);border-radius:10px;margin-top:18px;background:var(--field)}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:1040px;font-size:16px}
+th,td{padding:10px 12px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+tr>:last-child{border-right:0}tbody:last-child tr:last-child>*{border-bottom:0}
+thead th{background:var(--glaze);color:var(--vanilla);font-weight:500;font-size:14px;line-height:1.25;white-space:normal;vertical-align:bottom;border-color:var(--compote)}
+.t{text-align:left}
+.name{position:sticky;left:0;z-index:1;background:var(--field);white-space:normal;overflow-wrap:anywhere;min-width:150px;max-width:280px;font-weight:600;box-shadow:1px 0 var(--line)}
+thead .name{background:var(--glaze);font-weight:500}
+.auto{background:#e4e3f1}.auto.key{font-weight:600}
+.batch th{background:var(--sponge);padding:0;text-align:left;font-weight:500;white-space:normal}
+.batch div{position:sticky;left:0;width:max-content;max-width:min(100%,calc(100vw - 34px));padding:10px 12px;display:flex;flex-wrap:wrap;gap:2px 22px}
+.batch b{font-weight:700}
+td .row{flex-wrap:nowrap;gap:6px}td button{padding:0 11px;font-size:14px;background:var(--field)}
 .empty{color:var(--compote);padding:28px 0;max-width:56ch;margin:0}
 #note{margin:0 0 16px;color:var(--compote);font-size:15px}#note:empty{display:none}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--compote);color:var(--vanilla);border-radius:12px;padding:8px 16px;display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100vw - 32px);min-height:56px}
 #toast button{color:var(--vanilla)}
 [hidden]{display:none!important}
-@media(max-width:820px){.calc{grid-template-columns:minmax(0,1fr)}.cake{min-height:520px}article dl{grid-template-columns:repeat(3,minmax(0,1fr))}.sum{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:480px){article dl{grid-template-columns:repeat(2,minmax(0,1fr))}.head input{width:100%}.date{flex-wrap:wrap}.date input{flex:1 0 170px}}
+@media(max-width:820px){.calc{grid-template-columns:minmax(0,1fr)}.cake{min-height:520px}.sum{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.name{min-width:138px;max-width:150px}.head input{width:100%}.date{flex-wrap:wrap}.date input{flex:1 0 170px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -84,7 +91,7 @@ article dd{font-size:18px}.big dd{font-size:22px}
 </div>
 </section>
 <section class="band">
-<div class="head"><h2>Сохранённые товары</h2><div class="row"><input id="search" type="search" placeholder="Найти по названию" aria-label="Найти по названию"><button type="button" id="copy">Скопировать для Excel</button></div></div>
+<div class="head"><h2>Таблица товаров</h2><div class="row"><input id="search" type="search" placeholder="Найти по названию" aria-label="Найти по названию"><button type="button" id="copy">Скопировать для Excel</button></div></div>
 <p id="note" role="status"></p>
 <dl class="sum" id="sum"></dl>
 <div id="list"></div>
@@ -154,9 +161,13 @@ function draw(){
   l.forEach(x=>{const r=calc(x);t.q+=x.qty;t.s+=r.cost*x.qty;t.p+=r.profit*x.qty});
   $('sum').hidden=!l.length;$('copy').disabled=!l.length;
   $('sum').innerHTML=[['Товаров',int(l.length)],['Штук',int(t.q)],['Вложено с логистикой',usd(t.s)],['Доход, если продать всё',usd(t.p)]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
-  $('list').innerHTML=l.map(x=>{const r=calc(x),c=(a,b,k='')=>`<div class="${k}"><dt>${a}</dt><dd>${b}</dd></div>`;
-    return `<article><header><div><h3>${esc(x.name)}</h3><small>Приехал ${esc(day(x.date))}</small></div><div class="row"><button type="button" data-edit="${esc(x.id)}" aria-label="Изменить: ${esc(x.name)}">Изменить</button><button type="button" data-del="${esc(x.id)}" aria-label="Удалить: ${esc(x.name)}">Удалить</button></div></header><dl>${c('Штук',int(x.qty))+c('Цена',usd(x.price))+c('Логистика за партию',usd(x.logistics))+c('Себестоимость',usd(r.cost))+c('Цена продажи',usd(r.sale),'big')+c('Доход с штуки',usd(r.gain),'big')}</dl></article>`}).join('')
-    ||(ready?`<p class="empty">${items.length?'По этому названию ничего не нашлось.':'Здесь появятся ваши товары. Заполните поля выше и нажмите «Сохранить товар».'}</p>`:'');
+  // Партия = все товары с одной датой прихода.
+  const groups=new Map();l.forEach(x=>groups.set(x.date,[...(groups.get(x.date)||[]),x]));
+  const row=x=>{const r=calc(x);return `<tr><td class="t">${esc(day(x.date))}</td><td class="t name">${esc(x.name)}</td><td>${int(x.qty)}</td><td>${usd(x.price)}</td><td>${usd(x.logistics)}</td><td class="auto">${usd(r.cost)}</td><td class="auto key">${usd(r.sale)}</td><td class="auto key">${usd(r.gain)}</td><td><div class="row"><button type="button" data-edit="${esc(x.id)}" aria-label="Изменить: ${esc(x.name)}">Изменить</button><button type="button" data-del="${esc(x.id)}" aria-label="Удалить: ${esc(x.name)}">Удалить</button></div></td></tr>`};
+  const batch=([d,g])=>{const sum=f=>g.reduce((n,x)=>n+f(x),0);
+    return `<tbody><tr class="batch"><th colspan="9" scope="rowgroup"><div><b>Партия ${esc(day(d))}</b><span>${int(sum(x=>x.qty))} шт</span><span>Логистика ${usd(sum(x=>x.logistics))}</span><span>Вложено ${usd(sum(x=>calc(x).cost*x.qty))}</span><span>Доход ${usd(sum(x=>calc(x).profit*x.qty))}</span></div></th></tr>${g.map(row).join('')}</tbody>`};
+  $('list').innerHTML=(l.length?`<div class="scroll" tabindex="0" role="region" aria-label="Таблица товаров"><table><thead><tr><th class="t">Дата прихода</th><th class="t name">Наименование</th><th>Поступление, шт</th><th>Цена за штуку</th><th>Логистика за партию</th><th>Себестоимость штуки</th><th>Цена продажи (+40%)</th><th>Доход с штуки</th><th class="t">Действия</th></tr></thead>${[...groups].map(batch).join('')}</table></div>`:'')
+    ||(ready?`<p class="empty">${items.length?'По этому названию ничего не нашлось.':'Здесь появится таблица с вашими товарами. Заполните поля выше и нажмите «Сохранить товар».'}</p>`:'');
 }
 function toast(text,back){
   undone=back;$('t-text').textContent=text;$('undo').hidden=!back;$('toast').hidden=false;
