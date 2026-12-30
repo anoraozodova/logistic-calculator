@@ -123,7 +123,7 @@ function live(){
   put('sale',r.sale);put('cost',r.cost);put('profit',r.gain);put('per',r.per);put('price',x.price);
   $('f-per').textContent=ok?`${usd(x.logistics)} ÷ ${int(x.qty)}`:'логистика ÷ штуки';
   $('f-cost').textContent=ok?`${usd(r.per)} + ${usd(x.price)}`:'логистика на штуку + цена';
-  $('f-sale').textContent=ok?`${usd(r.cost)} × 1,4`:'себестоимость × 1,4';
+  $('f-sale').textContent=ok?`${usd(r.cost)} + 40%`:'себестоимость + 40%';
   $('f-profit').textContent=ok?`${usd(r.sale)} − ${usd(r.cost)}`:'цена продажи − себестоимость';
   // Толщина слоя торта = доля в цене продажи.
   [x.price,r.per,r.profit].forEach((v,i)=>{$('b'+(i+1)).style.flexGrow=ok&&r.sale?v/r.sale:1/3});
