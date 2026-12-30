@@ -125,7 +125,7 @@ details .scroll{margin:8px 0 10px}
 </div>
 <dl class="sum" id="cab-sum"></dl>
 <div class="sum three" id="cab-grand">
-  <div><span class="cap">Общая сумма всех товаров</span><b id="g-total">$0</b></div>
+  <div><span class="cap">Общая сумма всех товаров</span><b id="g-total">$0</b><small id="g-sum"></small></div>
   <div><label class="cap" for="muz">Музаффар</label><div class="usd"><input id="muz" inputmode="decimal" autocomplete="off" placeholder="Впишите сумму" aria-describedby="e-muz" disabled></div><small class="err" id="e-muz"></small></div>
   <div><span class="cap">Акмаль</span><b id="g-akm">$0</b><small id="g-how"></small></div>
 </div>
@@ -159,13 +159,13 @@ function calc(x){
   // gain: доход для показа, сходится до цента с округлёнными ценами рядом. Итоги считаются без округления.
   return{per,cost,sale,profit:sale-cost,gain:cents(sale)-cents(cost)};
 }
-// Общая сумма: вся колонка «Себестоимость» плюс вся колонка «Доход» по всем товарам,
+// Общая сумма: всё вложенное (себестоимость × штуки) плюс весь доход 40% (доход × штуки) по всем товарам,
 // без учёта поиска, даты и партии. Акмаль = общая сумма минус сумма Музаффара, она одна на все товары.
 // Пока общей суммы Музаффара нет, берём то, что раньше было вписано у отдельных товаров.
 let muz;
 const muzNow=()=>muz===undefined?items.reduce((n,x)=>n+(x.muz??0),0):muz??0;
 function grand(){
-  const g=items.reduce((t,x)=>{const r=calc(x);return{cost:t.cost+cents(r.cost),gain:t.gain+r.gain}},{cost:0,gain:0});
+  const t=sums(items),g={qty:t.qty,log:t.log,cost:cents(t.spent),gain:cents(t.profit)};
   g.muz=muzNow();g.total=g.cost+g.gain;g.akm=g.total-g.muz;return g;
 }
 let items=[],edit=null,ready=false,store=null,undone=null,timer;
@@ -219,16 +219,16 @@ const totals=(first,t)=>[first,['Штук',int(t.qty)],['Вложено с ло�
 const empty=(any,none)=>ready?`<p class="empty">${items.length?any:none}</p>`:'';
 function foot(){
   const g=grand();
-  return `<tfoot><tr><td></td><td class="t name">Все товары</td><td></td><td></td><td></td><td>${usd(g.cost)}</td><td></td><td>${usd(g.gain)}</td><td>${usd(g.total)}</td><td>${usd(g.muz)}</td><td>${usd(g.akm)}</td><td></td></tr></tfoot>`;
+  return `<tfoot><tr><td></td><td class="t name">Все товары, за все штуки</td><td>${int(g.qty)}</td><td></td><td>${usd(g.log)}</td><td>${usd(g.cost)}</td><td></td><td>${usd(g.gain)}</td><td>${usd(g.total)}</td><td>${usd(g.muz)}</td><td>${usd(g.akm)}</td><td></td></tr></tfoot>`;
 }
 let muzReady=false;
 function showAkm(total,m){$('g-akm').textContent=usd(total-m);$('g-how').textContent=`${usd(total)} − ${usd(m)}`}
 function drawGrand(){
   const g=grand();
-  $('o-total').textContent=usd(g.total);$('f-total').textContent=`${usd(g.gain)} + ${usd(g.cost)}`;
+  $('o-total').textContent=usd(g.total);$('f-total').textContent=`вложено ${usd(g.cost)} + доход ${usd(g.gain)}`;
   const f=$('muz');f.disabled=!muzReady;
   if(document.activeElement!==f){f.value=g.muz||muz===0?String(cents(g.muz)).replace('.',','):'';clearErr('muz')}
-  $('g-total').textContent=usd(g.total);showAkm(g.total,g.muz);
+  $('g-total').textContent=usd(g.total);$('g-sum').textContent=`вложено ${usd(g.cost)} + доход 40% ${usd(g.gain)}`;showAkm(g.total,g.muz);
 }
 // Перерисовка не сбивает прокрутку таблиц вбок.
 function swap(el,html){
@@ -344,7 +344,7 @@ route();
 const copy=async list=>{
   const n=v=>String(cents(v)).replace('.',','), s=v=>(/^[=+\-@]/.test(v)?"'":'')+v.replace(/[\t\r\n]/g,' ');
   const rows=list.map(x=>{const r=calc(x);return[day(x.date),s(x.name),x.qty,n(x.price),n(x.logistics),n(r.cost),n(r.sale),n(r.gain),'','','']});
-  if(list.length===items.length){const g=grand();rows.push(['','Все товары','','','',n(g.cost),'',n(g.gain),n(g.total),n(g.muz),n(g.akm)])}
+  if(list.length===items.length){const g=grand();rows.push(['','Все товары, за все штуки',g.qty,'',n(g.log),n(g.cost),'',n(g.gain),n(g.total),n(g.muz),n(g.akm)])}
   const text=[['Дата','Наименование','Поступление, шт','Цена, $','Логистика, $','Себестоимость шт, $','Цена продажи, $','Доход с шт, $','Общая сумма, $','Музаффар, $','Акмаль, $'],...rows].map(r=>r.join('\t')).join('\n');
   try{await navigator.clipboard.writeText(text);toast('Скопировано. Вставьте в Excel через Ctrl+V.')}catch{toast('Браузер не разрешил копирование.')}
 };
