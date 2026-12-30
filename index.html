@@ -53,6 +53,7 @@ tr>:last-child{border-right:0}tfoot td,tbody:last-child tr:last-child>*{border-b
 thead th{background:var(--glaze);color:var(--vanilla);font-weight:600;font-size:17px;line-height:1.25;white-space:normal;vertical-align:bottom;border-color:var(--compote)}
 .t{text-align:left}
 .name{position:sticky;left:0;z-index:1;background:var(--field);white-space:normal;overflow-wrap:anywhere;hyphens:auto;width:1px;min-width:130px;max-width:220px;font-size:17px;line-height:1.3;font-weight:700;box-shadow:1px 0 var(--line)}
+.name small{font-size:15px;font-weight:500;margin-top:2px;hyphens:none;white-space:nowrap}
 thead .name{background:var(--glaze);font-weight:500}
 .auto{background:#e6e5f4}.auto.key{font-weight:700}
 .batch th{background:var(--sponge);padding:0;text-align:left;font-weight:500;white-space:normal}
@@ -62,10 +63,14 @@ td .row{flex-wrap:nowrap;gap:6px}td button{min-height:48px;padding:0 9px;font-si
 .sum.three{grid-template-columns:repeat(3,minmax(0,1fr))}.cap{display:block;font-size:19px;font-weight:600;color:var(--vanilla);margin-bottom:4px}.three small{color:var(--vanilla)}.three .err{color:#ffb3c4}.three b{color:#fff;font-size:clamp(30px,3.2vw,40px);font-weight:600;line-height:1.3;overflow-wrap:anywhere}.three input{font-size:24px;font-weight:600}.three input::placeholder{font-size:19px;font-weight:400}
 tfoot td{background:var(--glaze)!important;color:var(--vanilla);font-weight:600;border-color:var(--compote);border-bottom:0}
 .layer b,.plate b{white-space:nowrap;flex:none}
+.name small{font-size:15px;font-weight:500;margin-top:2px;hyphens:none;white-space:nowrap}
 thead .name{overflow-wrap:normal;font-weight:600}
 .empty{color:var(--glaze);font-size:20px;padding:28px 0;max-width:56ch;margin:0}
 .note{margin:0 0 16px;font-size:18px}.note:empty{display:none}
 nav{background:var(--glaze);display:flex;gap:8px;padding:8px max(16px,calc((100vw - 1400px)/2))}
+nav #me{margin-left:auto;background:transparent;color:var(--vanilla);border-color:var(--cream);padding:8px 12px}
+#who{position:fixed;inset:0;z-index:5;background:var(--cream);display:grid;place-items:center;padding:24px}
+#who div{display:grid;gap:18px;width:min(100%,380px)}#who h2{font-size:38px;text-align:center}#who button{min-height:88px;font-size:28px}
 nav a{color:var(--vanilla);text-decoration:none;font-weight:600;font-size:20px;line-height:1.3;padding:15px 18px;border-radius:10px;min-height:56px}
 nav a[aria-current]{background:var(--vanilla);color:var(--glaze)}nav a:not([aria-current]):hover{background:var(--compote)}
 select{width:100%;height:60px;padding:0 10px;border:2px solid var(--compote);border-radius:10px;background:var(--field);color:var(--glaze);font:inherit;font-size:21px;font-weight:500}
@@ -82,12 +87,13 @@ details .scroll{margin:8px 0 10px}
 [hidden]{display:none!important}
 #cab-sum{background:var(--vanilla);color:var(--glaze);grid-template-columns:repeat(3,minmax(0,1fr))}#cab-sum dt{color:var(--glaze)}
 @media(max-width:820px){#cab-sum{grid-template-columns:repeat(2,minmax(0,1fr))}#cab-sum>:last-child{grid-column:1/-1}.filters{grid-template-columns:minmax(0,1fr)}.calc{grid-template-columns:minmax(0,1fr)}.cake{min-height:520px}.sum{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:480px){form{grid-template-columns:minmax(0,1fr)}form>div{grid-column:1/-1}.sum.three{grid-template-columns:minmax(0,1fr);gap:10px}.d{display:none}.name{min-width:104px;max-width:118px}th,td{padding:8px}.head input{width:100%}.date{flex-wrap:wrap}.date input,.date button{flex:1 0 100%}}
+@media(max-width:480px){nav{gap:2px;padding-inline:8px}nav a{padding-inline:11px;font-size:18px}nav #me{font-size:16px;padding-inline:9px}form{grid-template-columns:minmax(0,1fr)}form>div{grid-column:1/-1}.sum.three{grid-template-columns:minmax(0,1fr);gap:10px}.d{display:none}.name{min-width:104px;max-width:118px}th,td{padding:8px}.head input{width:100%}.date{flex-wrap:wrap}.date input,.date button{flex:1 0 100%}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<nav aria-label="Разделы"><a href="#calculator" id="nav-calc">Калькулятор</a><a href="#cabinet" id="nav-cab">Кабинет</a></nav>
+<nav aria-label="Разделы"><a href="#calculator" id="nav-calc">Калькулятор</a><a href="#cabinet" id="nav-cab">Кабинет</a><button type="button" id="me" hidden aria-label="Сменить пользователя"></button></nav>
+<div id="who" role="dialog" aria-modal="true" aria-labelledby="who-t" hidden><div><h2 id="who-t">Кто вы?</h2><button type="button" class="main" data-who="Акмаль">Акмаль</button><button type="button" class="main" data-who="Музаффар">Музаффар</button></div></div>
 <main>
 <div id="view-calc">
 <section class="band top">
@@ -214,7 +220,7 @@ function byBatch(l){const g=new Map();l.forEach(x=>g.set(x.date,[...(g.get(x.dat
 const head=all=>'<thead><tr><th class="t d">Дата прихода</th><th class="t name">Название</th><th>Штук</th><th>Цена</th><th>Логистика</th><th>Себесто­имость</th><th>Цена продажи (+40%)</th><th>Доход</th>'+(all?'<th>Общая сумма</th><th>Музаффар</th><th>Акмаль</th>':'')+'<th class="t">Действия</th></tr></thead>';
 function row(x,all){
   const r=calc(x),id=esc(x.id),name=esc(x.name);
-  return `<tr><td class="t d">${esc(day(x.date))}</td><td class="t name">${name}</td><td>${int(x.qty)}</td><td>${usd(x.price)}</td><td>${usd(x.logistics)}</td><td class="auto">${usd(r.cost)}</td><td class="auto key">${usd(r.sale)}</td><td class="auto key">${usd(r.gain)}</td>${all?'<td class="auto"></td>'.repeat(3):''}<td><div class="row"><button type="button" data-edit="${id}" aria-label="Изменить: ${name}">Изменить</button><button type="button" data-del="${id}" aria-label="Удалить: ${name}">Удалить</button></div></td></tr>`;
+  return `<tr><td class="t d">${esc(day(x.date))}</td><td class="t name">${name}${x.by?`<small>${esc(x.by)}</small>`:''}</td><td>${int(x.qty)}</td><td>${usd(x.price)}</td><td>${usd(x.logistics)}</td><td class="auto">${usd(r.cost)}</td><td class="auto key">${usd(r.sale)}</td><td class="auto key">${usd(r.gain)}</td>${all?'<td class="auto"></td>'.repeat(3):''}<td><div class="row"><button type="button" data-edit="${id}" aria-label="Изменить: ${name}">Изменить</button><button type="button" data-del="${id}" aria-label="Удалить: ${name}">Удалить</button></div></td></tr>`;
 }
 const table=(body,label,all)=>`<div class="scroll" tabindex="0" role="region" aria-label="${esc(label)}"><table>${head(all)}${body}</table></div>`;
 const facts=t=>`<span>${int(t.qty)} шт</span><span>Логистика ${usd(t.log)}</span><span>Вложено ${usd(t.spent)}</span><span>Итого ${usd(t.spent+t.profit)}</span>`;
@@ -271,25 +277,86 @@ function toast(text,back){
   clearTimeout(timer);timer=setTimeout(()=>{$('toast').hidden=true},back?20000:7000);
 }
 function open(on){ready=on;$('save').disabled=!on;draw()}
-const clean=o=>{try{const x={id:String(o.id),name:String(o.name),date:String(o.date),qty:+o.qty,price:+o.price,logistics:+o.logistics,created:+o.created||0,muz:o.muz==null||!(+o.muz>=0)?null:+o.muz};return x.qty>0&&x.price>=0&&x.logistics>=0?x:null}catch{return null}};
+const clean=o=>{try{const x={id:String(o.id),name:String(o.name),date:String(o.date),qty:+o.qty,price:+o.price,logistics:+o.logistics,created:+o.created||0,...(WHO.includes(o.by)?{by:o.by}:{}),muz:o.muz==null||!(+o.muz>=0)?null:+o.muz};return x.qty>0&&x.price>=0&&x.logistics>=0?x:null}catch{return null}};
 
 // Хранилище: на обычном сайте это память браузера, внутри Claude общая база страницы.
+const APP=window.AndroidApp; // есть только внутри приложения для Android, см. android/
+const disk=APP?{getItem:k=>APP.load(k)??null,setItem(k,v){if(!APP.save(k,v))throw Error('save')},removeItem:k=>APP.save(k,null)}:{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)};
 function local(text){
-  const read=()=>{items=JSON.parse(localStorage.getItem(KEY)||'[]').map(clean).filter(Boolean)};
-  const write=l=>{localStorage.setItem(KEY,JSON.stringify(l));items=l;draw()};
-  try{read();localStorage.setItem(KEY+'-test','1');localStorage.removeItem(KEY+'-test')}
+  const read=()=>{items=JSON.parse(disk.getItem(KEY)||'[]').map(clean).filter(Boolean)};
+  const write=l=>{disk.setItem(KEY,JSON.stringify(l));items=l;draw()};
+  try{read();disk.setItem(KEY+'-test','1');disk.removeItem(KEY+'-test')}
   catch{note('Браузер не даёт сохранять данные. Считать можно, но список не запомнится.');open(false);return}
   store={async put(x){read();write([...items.filter(i=>i.id!==x.id),x])},async del(id){read();write(items.filter(i=>i.id!==id))}};
-  const readMuz=()=>{const t=localStorage.getItem(KEY+'-muz');muz=t===null?undefined:JSON.parse(t)};
+  const readMuz=()=>{const t=disk.getItem(KEY+'-muz');muz=t===null?undefined:JSON.parse(t)};
   try{readMuz()}catch{}
-  store.putMuz=async v=>{localStorage.setItem(KEY+'-muz',JSON.stringify(v));muz=v;draw()};
+  store.putMuz=async v=>{disk.setItem(KEY+'-muz',JSON.stringify(v));muz=v;draw()};
   muzReady=true;
   addEventListener('storage',e=>{if(e.key?.startsWith(KEY)){try{read();readMuz();draw()}catch{}}});
   note(text);open(true);
 }
+// Общие данные для двух телефонов. Адрес базы подставляет android/build.sh, в репозитории его нет.
+const SYNC='';
+const WHO=['Акмаль','Музаффар'];
+let who=null;
+function askWho(){
+  $('who').hidden=false;$('who').querySelector('button').focus();
+}
+function setWho(n){who=n;disk.setItem(KEY+'-who',n);$('who').hidden=true;$('me').hidden=false;$('me').textContent=n}
+function shared(){
+  // base: что лежит в общей базе. outbox: что введено здесь и ещё не отправлено.
+  // На экране всегда base + outbox, поэтому без интернета тоже можно работать.
+  let base={},outbox=[],online=false,sending=false,es,retry;
+  const load=(k,d)=>{try{return JSON.parse(disk.getItem(KEY+k))??d}catch{return d}};
+  base=load('-base',{});outbox=load('-outbox',[]);
+  const put=(root,path,v)=>{
+    const k=path.split('/').filter(Boolean);if(!k.length)return v&&typeof v==='object'?v:{};
+    let o=root;for(const p of k.slice(0,-1))o=o[p]=o[p]&&typeof o[p]==='object'?o[p]:{};
+    if(v===null)delete o[k.at(-1)];else o[k.at(-1)]=v;return root;
+  };
+  const show=()=>{
+    let v=structuredClone(base);for(const o of outbox)v=put(v,o.path,o.val);
+    items=Object.entries(v.items||{}).map(([id,x])=>clean({...x,id})).filter(Boolean);
+    const m=v.settings?.muz;muz=typeof m==='number'&&m>=0?m:null;
+    note(outbox.length?(online?'Отправляем данные…':'Нет связи. Всё введённое сохранено в телефоне и отправится само, когда появится интернет.'):online?'Данные общие: их видят Акмаль и Музаффар.':'Нет связи. Показаны последние полученные данные.');
+    draw();
+  };
+  async function send(){
+    clearTimeout(retry);if(sending)return;sending=true;
+    try{
+      while(outbox.length){
+        const o=outbox[0],r=await fetch(SYNC+'/'+o.path+'.json',{method:'PUT',body:JSON.stringify(o.val),signal:AbortSignal.timeout?.(15000)});
+        if(!r.ok)throw Error(r.status);
+        base=put(base,o.path,o.val);outbox=outbox.slice(1);
+        disk.setItem(KEY+'-base',JSON.stringify(base));disk.setItem(KEY+'-outbox',JSON.stringify(outbox));
+      }
+      if(es?.readyState===2)listen();
+    }catch{online=false;retry=setTimeout(send,5000)}
+    sending=false;show();
+  }
+  const write=async(path,val)=>{const next=[...outbox,{path,val}];disk.setItem(KEY+'-outbox',JSON.stringify(next));outbox=next;show();send()};
+  function listen(){
+    es?.close();es=new EventSource(SYNC+'.json');
+    const got=patch=>e=>{
+      const {path,data}=JSON.parse(e.data);
+      if(patch)for(const[k,v]of Object.entries(data))base=put(base,path+'/'+k,v);else base=put(base,path,data);
+      online=true;disk.setItem(KEY+'-base',JSON.stringify(base));show();send();
+    };
+    es.addEventListener('put',got(false));es.addEventListener('patch',got(true));
+    es.onerror=()=>{online=false;show();if(es.readyState===2){clearTimeout(retry);retry=setTimeout(()=>{listen();send()},5000)}};
+  }
+  store={put:({id,...x})=>write('items/'+id,x),del:id=>write('items/'+id,null),putMuz:v=>write('settings/muz',v)};
+  muzReady=true;ready=true;open(true);show();listen();send();
+  addEventListener('online',()=>{listen();send()});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){listen();send()}});
+  $('who').onclick=e=>{const n=e.target.dataset.who;if(n){setWho(n)}};
+  $('me').onclick=askWho;
+  const saved=disk.getItem(KEY+'-who');if(WHO.includes(saved))setWho(saved);else askWho();
+}
 async function boot(){
   open(false);
-  const HERE='Список хранится в этом браузере, на другом устройстве его не будет.';
+  if(SYNC)return shared();
+  const HERE=APP?'Список хранится в этом телефоне, на другом его не будет.':'Список хранится в этом браузере, на другом устройстве его не будет.';
   if(!window.claude?.use)return local(HERE);
   note('Загружаем список…');
   let db=null;try{db=await window.claude.use('db')}catch{}
@@ -315,7 +382,8 @@ $('form').onsubmit=async e=>{
   e.preventDefault();if(!ready)return;
   const x=check();if(!x)return;
   const was=edit;
-  x.id=was?.id??Date.now().toString(36)+Math.random().toString(36).slice(2,8);x.created=was?.created??Date.now();x.muz=items.find(i=>i.id===x.id)?.muz??null;
+  x.id=was?.id??Date.now().toString(36)+Math.random().toString(36).slice(2,8);x.created=was?.created??Date.now();const old=items.find(i=>i.id===x.id);x.muz=old?.muz??null;
+  const by=old?old.by:who;if(by)x.by=by;
   $('save').disabled=true;
   try{await store.put(x);edit=null;fill({date:was?'':x.date});toast(was?'Изменения сохранены':'Товар сохранён');$('name').focus({preventScroll:true})}
   catch{toast('Не удалось сохранить. Данные остались в полях, попробуйте ещё раз.')}
@@ -349,7 +417,7 @@ const copy=async list=>{
   const rows=list.map(x=>{const r=calc(x);return[day(x.date),s(x.name),x.qty,n(x.price),n(x.logistics),n(r.cost),n(r.sale),n(r.gain),'','','']});
   if(list.length===items.length){const g=grand();rows.push(['','Все товары, за все штуки',g.qty,'',n(g.log),n(g.cost),'','',n(g.total),n(g.muz),n(g.akm)])}
   const text=[['Дата','Наименование','Поступление, шт','Цена, $','Логистика, $','Себестоимость шт, $','Цена продажи, $','Доход с шт, $','Общая сумма, $','Музаффар, $','Акмаль, $'],...rows].map(r=>r.join('\t')).join('\n');
-  try{await navigator.clipboard.writeText(text);toast('Скопировано. Вставьте в Excel через Ctrl+V.')}catch{toast('Браузер не разрешил копирование.')}
+  try{if(APP)APP.copy(text);else await navigator.clipboard.writeText(text);toast('Скопировано. Теперь вставьте в Excel.')}catch{toast('Браузер не разрешил копирование.')}
 };
 $('copy').onclick=()=>copy(shown());
 $('cab-copy').onclick=()=>copy(cabShown());
